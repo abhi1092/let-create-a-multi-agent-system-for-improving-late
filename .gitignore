@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+
+# HLS
+aes_hls_prj/
+*.log
+vitis_hls.log
+vivado_hls.log
+tb_test
+
+# Results (keep baseline)
+results/*.json
+!results/baseline.json
+
+# Snapshots
+snapshots/node_*/
+
+# OS
+.DS_Store
+
+# IDE
+.vscode/
+.idea/
