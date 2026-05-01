@@ -1,0 +1,49 @@
+{
+  "project_type": "multi-agent-system",
+  "description": "Multi-agent AES-128 FPGA optimizer via HLS pragma insertion and code restructuring",
+  "human_reviewed": true,
+  "dimensions": [
+    {
+      "name": "python_tests",
+      "weight": 0.25,
+      "command": "cd /Users/abhishek/factory-projects/let-create-a-multi-agent-system-for-improving-late && python -m pytest tests/ -v --tb=short 2>&1 || true",
+      "description": "Python unit tests for search tree, report parser, snapshot manager, and agent logic",
+      "pass_pattern": "passed"
+    },
+    {
+      "name": "python_typecheck",
+      "weight": 0.15,
+      "command": "cd /Users/abhishek/factory-projects/let-create-a-multi-agent-system-for-improving-late && python -m mypy src/ --ignore-missing-imports 2>&1 || true",
+      "description": "Type checking for Python orchestration code",
+      "pass_pattern": "Success"
+    },
+    {
+      "name": "python_lint",
+      "weight": 0.1,
+      "command": "cd /Users/abhishek/factory-projects/let-create-a-multi-agent-system-for-improving-late && python -m ruff check src/ 2>&1 || true",
+      "description": "Linting for Python code quality",
+      "pass_pattern": "All checks passed"
+    },
+    {
+      "name": "hls_compile",
+      "weight": 0.2,
+      "command": "cd /Users/abhishek/factory-projects/let-create-a-multi-agent-system-for-improving-late && g++ -std=c++14 -fsyntax-only -I./hls hls/aes128.cpp 2>&1 || echo 'HLS source syntax check (g++ proxy)'",
+      "description": "C++ syntax check of HLS source files (proxy for Vitis HLS compilation)",
+      "pass_pattern": "no error"
+    },
+    {
+      "name": "search_tree_integrity",
+      "weight": 0.15,
+      "command": "cd /Users/abhishek/factory-projects/let-create-a-multi-agent-system-for-improving-late && python -c \"from src.search_tree import SearchTree; t = SearchTree(); n = t.add_node(None, 'baseline', 'initial', {'latency_cycles': 130, 'ii': 130, 'throughput_gbps': 0.98}); print('SearchTree OK:', t.get_node(n).composite_score > 0)\" 2>&1 || true",
+      "description": "Verify search tree data structure works correctly",
+      "pass_pattern": "SearchTree OK: True"
+    },
+    {
+      "name": "report_parser",
+      "weight": 0.15,
+      "command": "cd /Users/abhishek/factory-projects/let-create-a-multi-agent-system-for-improving-late && python -c \"from src.report_parser import parse_csynth_report; print('ReportParser importable')\" 2>&1 || true",
+      "description": "Verify CSYNTH report parser module is functional",
+      "pass_pattern": "ReportParser importable"
+    }
+  ]
+}

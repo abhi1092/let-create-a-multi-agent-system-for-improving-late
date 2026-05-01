@@ -1,0 +1,65 @@
+{
+  "goal": "Optimize AES-128 encryption for FPGA via iterative LLM-driven HLS pragma insertion and code restructuring, using 4 strategy-specific agents exploring a search tree of optimization paths.",
+  "scope": [
+    "`src/` \u2014 Python orchestration code (agents, search tree, report parser)",
+    "`hls/aes128.cpp`, `hls/aes128.h`, `hls/aes_sbox.h` \u2014 mutable AES HLS code",
+    "`hls/directives.tcl`, `hls/run_hls.tcl` \u2014 mutable HLS config",
+    "`run.py` \u2014 CLI entry point",
+    "`tests/` \u2014 test suite"
+  ],
+  "guards": [
+    "`hls/tb_aes128.cpp` \u2014 CSIM testbench (FIXED \u2014 never modify)",
+    "`hls/tb_test_vectors.h` \u2014 NIST test vector data (FIXED \u2014 never modify)",
+    "`scripts/parse_report.py` \u2014 report parser CLI (FIXED)",
+    "`results/baseline.json` \u2014 fingerprinted baseline (FIXED)"
+  ],
+  "eval_command": "python eval/score.py",
+  "eval_threshold": 0.7,
+  "constraints": [],
+  "hypothesis_budget": {
+    "min_growth": 2,
+    "max_new": 2
+  },
+  "target_branch": "main",
+  "smoke_test": "make tb-run",
+  "project_eval": [],
+  "eval_weights": {
+    "hygiene": 0.5,
+    "growth": 0.5,
+    "project": 0.0
+  },
+  "research_target": {
+    "objective": "Minimize AES-128 encryption latency (clock cycles) and maximize throughput (Gbps) on FPGA via systematic LLM-driven HLS optimization",
+    "metric": "latency_cycles",
+    "target": 15.0,
+    "run_command": "make clean && make csynth && python parse_report.py results/csynth_report.xml",
+    "result_path": "results/output.json",
+    "result_parser": "json",
+    "timeout": 600
+  },
+  "mutable_surfaces": [
+    "`hls/aes128.cpp`",
+    "`hls/aes128.h`",
+    "`hls/aes_sbox.h`",
+    "`hls/directives.tcl`",
+    "`src/agents/*.py`",
+    "`src/orchestrator.py`",
+    "`src/report_parser.py`",
+    "`hls/run_hls.tcl`"
+  ],
+  "fixed_surfaces": [
+    "`hls/tb_aes128.cpp`",
+    "`hls/tb_test_vectors.h`",
+    "`results/baseline.json`",
+    "`scripts/parse_report.py`"
+  ],
+  "research_constraints": [
+    "Correctness is a hard gate: every optimization must pass CSIM against all NIST SP 800-38A test vectors before synthesis metrics are evaluated",
+    "The CSIM testbench and test vector data must not be modified",
+    "Resource utilization must stay within 80% of target device capacity",
+    "Each optimization cycle should produce a focused change, not a kitchen-sink rewrite",
+    "Synthesis target device and clock constraint must remain constant across cycles",
+    "HLS source must remain in synthesizable C/C++"
+  ],
+  "cost_budget": null
+}
