@@ -97,25 +97,23 @@ class SearchNode:
 # ---------------------------------------------------------------------------
 
 DEFAULT_WEIGHTS: dict[str, float] = {
-    "latency_cycles": -0.40,   # negative = lower is better
-    "ii": -0.20,               # negative = lower is better
-    "throughput_gbps": 0.25,   # positive = higher is better
-    "luts": -0.05,             # negative = lower is better (resource penalty)
-    "ffs": -0.03,
+    "latency_cycles": -0.40,
+    "ii": -0.20,
+    "throughput_gbps": 0.25,
+    "luts": -0.05,
+    "ffs": -0.05,
     "brams": -0.03,
-    "dsps": -0.04,
+    "dsps": -0.02,
 }
 
-# Reference ranges for normalizing each metric to [0, 1].
-# Adjust these to match your target device / expected ranges.
 DEFAULT_METRIC_RANGES: dict[str, tuple[float, float]] = {
     "latency_cycles": (1.0, 200.0),
-    "ii": (1.0, 50.0),
-    "throughput_gbps": (0.1, 20.0),
-    "luts": (0.0, 1_200_000.0),      # Alveo U200 ~1.18M LUTs
-    "ffs": (0.0, 2_400_000.0),
-    "brams": (0.0, 2160.0),
-    "dsps": (0.0, 6840.0),
+    "ii": (1.0, 200.0),
+    "throughput_gbps": (0.0, 20.0),
+    "luts": (0.0, 1_728_000.0),
+    "ffs": (0.0, 3_456_000.0),
+    "brams": (0.0, 5376.0),
+    "dsps": (0.0, 12_288.0),
 }
 
 
@@ -150,12 +148,12 @@ class SearchTree:
         parent_id: Optional[int],
         code_snapshot: str,
         strategy_agent: str,
-        hypothesis: str,
         metrics: Optional[dict] = None,
+        hypothesis: str = "",
         status: NodeStatus = NodeStatus.VALID,
         decision: str = "",
-    ) -> SearchNode:
-        """Create a new node, attach it to its parent, and return it."""
+    ) -> int:
+        """Create a new node, attach it to its parent, and return its node_id."""
         node_id = self._next_id
         self._next_id += 1
 
@@ -175,14 +173,13 @@ class SearchTree:
 
         self._nodes[node_id] = node
 
-        # Link to parent
         if parent_id is not None:
             parent = self._nodes.get(parent_id)
             if parent is None:
                 raise ValueError(f"Parent node {parent_id} does not exist")
             parent.children.append(node_id)
 
-        return node
+        return node_id
 
     def get_node(self, node_id: int) -> Optional[SearchNode]:
         """Return the node with the given ID, or None."""
