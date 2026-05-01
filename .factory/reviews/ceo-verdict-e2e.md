@@ -1,0 +1,15 @@
+## E2E Verification
+- **Status:** PASS (with BLOCKED on full exploration)
+- **Start command:** `python run.py --baseline-only` (offline mode) or `python run.py` (full mode, needs API key + Vitis HLS)
+- **What was tested:**
+  - `python run.py --baseline-only` — compiles testbench with g++, runs all 5 NIST SP 800-38A test vectors, all pass
+  - `python run.py --visualize` — gracefully handles missing search tree
+  - `python run.py --help` — prints all 9 CLI flags
+  - `python run.py` without API key — clear error message with setup instructions
+  - `make test` — 148 tests pass in 0.45s
+  - `make lint` — clean
+  - `make typecheck` — clean
+  - `python eval/score.py` — composite score 1.0 (all 6 dimensions perfect)
+- **Issues found:** None
+- **User input needed:** For full exploration mode: ANTHROPIC_API_KEY and Vitis HLS installation (both documented in CLAUDE.md and CLI error messages)
+- **Smoke test command:** `make tb-run` (compiles and runs AES testbench, verifies NIST vectors pass)
