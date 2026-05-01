@@ -38,20 +38,20 @@
     "timeout": 600
   },
   "mutable_surfaces": [
-    "`hls/aes128.cpp`",
-    "`hls/aes128.h`",
-    "`hls/aes_sbox.h`",
-    "`hls/directives.tcl`",
-    "`src/agents/*.py`",
-    "`src/orchestrator.py`",
-    "`src/report_parser.py`",
-    "`hls/run_hls.tcl`"
+    "hls/aes128.cpp",
+    "hls/aes128.h",
+    "hls/aes_sbox.h",
+    "hls/directives.tcl",
+    "src/agents/*.py",
+    "src/orchestrator.py",
+    "src/report_parser.py",
+    "hls/run_hls.tcl"
   ],
   "fixed_surfaces": [
-    "`hls/tb_aes128.cpp`",
-    "`hls/tb_test_vectors.h`",
-    "`results/baseline.json`",
-    "`scripts/parse_report.py`"
+    "hls/tb_aes128.cpp",
+    "hls/tb_test_vectors.h",
+    "results/baseline.json",
+    "scripts/parse_report.py"
   ],
   "research_constraints": [
     "Correctness is a hard gate: every optimization must pass CSIM against all NIST SP 800-38A test vectors before synthesis metrics are evaluated",

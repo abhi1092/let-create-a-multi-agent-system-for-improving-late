@@ -1,0 +1,28 @@
+{
+  "status": "PASS",
+  "metric": "latency_cycles",
+  "metric_value": 71,
+  "synthesis_tool": "PandA-Bambu 2024.10",
+  "device": "xcu280-2Lfsvh2892-VVD",
+  "clock_period_ns": 3.33,
+  "max_frequency_mhz": 303.65,
+  "min_slack_ns": 0.037,
+  "control_steps": 73,
+  "states": 71,
+  "flip_flops": 5825,
+  "registers": 297,
+  "registers_lb": 81,
+  "dsps": 0,
+  "muxes": 188,
+  "brams": 1,
+  "distributed_rams": 9,
+  "estimated_area": 23471,
+  "correctness": {
+    "testbench": "PASS",
+    "tests_passed": 5,
+    "tests_total": 5
+  },
+  "target": 15,
+  "gap_to_target": 56,
+  "improvement_needed": "4.73x"
+}

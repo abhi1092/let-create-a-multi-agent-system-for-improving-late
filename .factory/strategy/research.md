@@ -1,4 +1,33 @@
-# Research Report: Multi-Agent System for Improving AES Latency
+# Research Report — AES-128 HLS Optimization via Bambu (Research Mode Cycle 1)
+
+## Synthesis Tool
+PandA-Bambu 2024.10 (AppImage) on CentOS Stream 9 (rh-h100-06)
+Device: xcu280-2Lfsvh2892-VVD (UltraScale+), Clock: 3.33ns (300 MHz)
+
+## Baseline Results
+- Latency: 71 cycles (target: 15)
+- Max frequency: 303.65 MHz (meets timing)
+- Registers: 297, Flip-flops: 5825, BRAMs: 1, Distributed RAMs: 9, DSPs: 0
+
+## Key Findings for Bambu Optimization
+
+### Bambu Optimization Mechanisms
+Unlike Vitis HLS which uses #pragma HLS directives, Bambu optimizes via:
+- **Command-line presets**: `--experimental-setup=BAMBU-PERFORMANCE-MP` (O3, multi-port memory, aggressive inlining)
+- **Compiler flags**: `-funroll-loops`, `-finline-functions` passed via `--extra-gcc-options`
+- **Manual code restructuring**: The most effective approach — manually unroll loops, flatten function calls
+- **Function inlining**: `--inline-fname=func1,func2` forces specific functions inline
+- **Memory allocation**: `--memory-allocation-policy=ALL_BRAM` with multi-port access
+
+### AES-Specific HLS Patterns
+- Fully unrolled AES-128 achieves 11-15 cycles on Xilinx FPGAs
+- S-box partitioning (complete array distribution) is critical for parallel lookups
+- Merging KeyExpansion with rounds eliminates key scheduling overhead
+- Expected phases: compiler flags (~35-45 cycles) → manual unroll (~15-25) → full flatten (~11-15)
+
+---
+
+# Prior Research Report: Multi-Agent System for Improving AES Latency
 
 ## Project Summary
 

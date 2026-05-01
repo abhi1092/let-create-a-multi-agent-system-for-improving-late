@@ -1,0 +1,41 @@
+{
+  "status": "PASS",
+  "metric": "latency_cycles",
+  "metric_value": 17,
+  "baseline_value": 71,
+  "target": 15,
+  "improvement_pct": 76.1,
+  "synthesis_tool": "PandA-Bambu 2024.10",
+  "device": "xcu280-2Lfsvh2892-VVD",
+  "clock_period_ns": 3.33,
+  "max_frequency_mhz": 376.5,
+  "states": 17,
+  "control_steps": 19,
+  "flip_flops": 3041,
+  "registers": 297,
+  "dsps": 0,
+  "estimated_area": 24966,
+  "correctness": {
+    "testbench": "PASS",
+    "tests_passed": 5,
+    "tests_total": 5
+  },
+  "optimization_config": {
+    "experimental_setup": "VVD",
+    "channels_number": 64,
+    "code_style": "single-function, looped, inline KeyExpansion",
+    "key_insight": "Multi-channel memory access (64 channels) enables parallel S-box lookups within the loop, reducing memory bottleneck without code unrolling"
+  },
+  "experiments_tried": [
+    {"config": "baseline (default)", "cycles": 71},
+    {"config": "BAMBU-PERFORMANCE-MP", "cycles": 71},
+    {"config": "manual unroll + macros", "cycles": 133},
+    {"config": "VVD preset", "cycles": 57},
+    {"config": "VVD + 4ch", "cycles": 36},
+    {"config": "VVD + 8ch", "cycles": 27},
+    {"config": "VVD + 16ch", "cycles": 23},
+    {"config": "VVD + 32ch", "cycles": 19},
+    {"config": "VVD + 64ch", "cycles": 17},
+    {"config": "VVD + 128ch", "cycles": 17}
+  ]
+}

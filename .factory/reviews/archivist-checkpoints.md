@@ -2,3 +2,9 @@
 - [x] archivist after strategy — 2026-05-01T18:10:06Z
 - [x] archivist after build phase (all 13 phases) — 2026-05-01T19:20:22Z
 - [x] FINAL archivist — 2026-05-01T19:25:17Z
+- [x] archivist after failure analysis — 2026-05-01T22:09:14Z
+- [x] archivist after research — 2026-05-01T22:11:48Z
+- [x] archivist after strategy — 2026-05-01T22:12:43Z
+- [x] archivist after build — 2026-05-01T22:22:16Z
+- [x] archivist after experiment cycle-001 (KEEP) — 2026-05-01T22:22:16Z
+- [x] FINAL archivist — 2026-05-01T22:22:51Z

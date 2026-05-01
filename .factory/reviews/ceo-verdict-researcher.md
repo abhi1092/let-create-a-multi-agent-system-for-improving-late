@@ -1,11 +1,5 @@
-## CEO Review: Researcher Agent (Build Mode — B0)
+## CEO Review: Research (Research Mode — Cycle 1)
 - **Verdict:** PROCEED
-- **Rationale:** Implementation research is thorough and directly actionable. Covers all 9 required areas: AES-128 HLS code structure (based on Xilinx Vitis Security Library analysis), Tcl scripting templates, CSYNTH XML parsing XPaths, Anthropic SDK patterns, search tree design, NIST test vectors with exact hex values, directory structure, and build system. Also produced an initial eval/score.py and src/search_tree.py.
-- **Issues found:**
-  - The Researcher pre-created some code files (search_tree.py, eval/score.py). These are useful starting points but should be reviewed/refined by the Builder during implementation phases.
-  - No calendar-time estimates — good.
-- **Key priorities for Strategist:**
-  - Phase 1 must include: project scaffold, baseline AES-128 HLS code, CSIM testbench, Makefile/Tcl setup, eval harness
-  - Phase 2+: agent implementations (start with Profiler + Pragma Agent as simplest), Orchestrator + search tree, then remaining strategy agents
-  - The CSYNTH report parser is critical infrastructure — needed before any agent can work
-  - NIST test vectors are fully specified in the research — Builder should use them directly
+- **Rationale:** Research identified the key optimization path for Bambu HLS. Three-phase approach (compiler flags → manual unroll → full flatten) is sound and grounded in AES HLS literature. Baseline synthesis with Bambu gives 71 cycles with target of 15. The expected latency estimates (71 → 35-45 → 15-25 → 11-15) are realistic.
+- **Issues found:** None significant. Correctly identifies Bambu's code-restructuring-first approach over pragma-based optimization.
+- **Instructions for next step:** Strategist should generate hypotheses: (1) compiler flags + BAMBU-PERFORMANCE-MP preset with forced inlining, (2) manual round loop unrolling with parallel S-box duplication.

@@ -1,11 +1,39 @@
-## Build Plan — AES-HLS-Agent — 2026-05-01
+## Research Strategy — Cycle 1 — 2026-05-01
 
-### Observations
-- **Project status:** Greenfield — no commits, no source code beyond researcher-generated `eval/score.py` and `src/search_tree.py`
-- **Research quality:** Thorough — covers all 9 implementation areas with exact code patterns, XPaths, test vectors, and architectural decisions
-- **CEO priorities:** Phase 1 = scaffold + eval. Phase 2+ = start with Profiler + Pragma as simplest agents. CSYNTH report parser is critical infrastructure needed before any agent works.
-- **Existing artifacts to incorporate:** `eval/score.py` (review/refine), `src/search_tree.py` (comprehensive, needs tests)
-- **Deferred (human intervention only):** Vitis HLS installation (~300GB), ANTHROPIC_API_KEY provisioning
+### Context
+- **Synthesis tool:** PandA-Bambu 2024.10 (AppImage on rh-h100-06)
+- **Device:** xcu280-2Lfsvh2892-VVD (UltraScale+)
+- **Clock:** 3.33ns (300 MHz)
+- **Baseline latency:** 71 cycles
+- **Target latency:** 15 cycles
+- **Gap:** 56 cycles (4.73x improvement needed)
+
+### Research Hypotheses
+
+#### H1: Bambu Performance Preset + Forced Inlining
+- **What:** Run Bambu with `--experimental-setup=BAMBU-PERFORMANCE-MP` and `--inline-fname=SubBytes,ShiftRows,MixColumns,AddRoundKey,KeyExpansion,xtime` plus `--extra-gcc-options='-funroll-all-loops -I/tmp/bambu_include'`
+- **Why:** Bambu's compiler-level optimizations (O3, multi-port memory, aggressive inlining, auto-unrolling) should significantly reduce latency without any code changes
+- **Expected impact:** Reduce latency from 71 to ~35-45 cycles
+- **Type:** code (Bambu command-line flags only, no source modification)
+- **Growth dimension:** capability_surface
+- **Files to modify:** scripts/run_bambu.sh (update Bambu invocation flags)
+
+#### H2: Manual Round Loop Unrolling + S-box Duplication
+- **What:** Manually unroll the 9-round AES loop in `bambu_aes128.c` — write out all 10 rounds as straight-line code. Duplicate the sbox array into 16 independent copies to enable parallel lookups. Force all sub-functions inline.
+- **Why:** The round loop is the dominant bottleneck (9 sequential iterations). Manual unrolling exposes the full dataflow to Bambu's scheduler, enabling maximum parallelism. S-box duplication removes the memory bottleneck (16 lookups per round through a single memory port).
+- **Expected impact:** Reduce latency from ~35-45 to ~12-20 cycles
+- **Type:** code
+- **Growth dimension:** capability_surface
+- **Files to modify:** hls/bambu_aes128.c (manual unrolling + S-box duplication)
+
+### Anti-patterns to Avoid
+- Do not modify fixed surfaces (tb_aes128.cpp, tb_test_vectors.h, baseline.json, parse_report.py)
+- Do not change the functional behavior — all 5 NIST test vectors must continue to pass
+- Do not break Bambu compilation — maintain standard C compatibility
+
+---
+
+## Previous Build Plan (Build Mode)
 
 ### Dependency Graph
 
