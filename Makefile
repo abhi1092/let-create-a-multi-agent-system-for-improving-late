@@ -1,4 +1,4 @@
-.PHONY: test lint typecheck eval clean install
+.PHONY: test lint typecheck eval clean install tb-compile tb-run csim csynth csim_csynth cosim parse hls-clean
 
 # --- Python tooling ---
 
@@ -49,6 +49,9 @@ parse: $(REPORT_XML)
 
 tb-compile:
 	g++ -std=c++14 -I./hls hls/tb_aes128.cpp hls/aes128.cpp -o tb_test
+
+tb-run: tb-compile
+	./tb_test
 
 hls-clean:
 	rm -rf $(PROJ_NAME) vitis_hls.log vivado_hls.log
