@@ -1,0 +1,1 @@
+Pre-computed round keys via 44 individual uint32_t scalar parameters + speculative SDC scheduling flags. Eliminates KeyExpansion dependency chain (~10 of 17 cycles). Expected: 17 → 6-8 cycles.

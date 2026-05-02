@@ -1,11 +1,13 @@
 # AES-HLS-Agent Archive Index
 
 ## Project
-- [AES-HLS-Agent](AES-HLS-Agent.md) — Project dashboard: multi-agent FPGA AES optimizer via HLS (BUILD COMPLETE)
+- [AES-HLS-Agent](AES-HLS-Agent.md) — Project dashboard: multi-agent FPGA AES optimizer via HLS (7 cycles, TARGET MET)
 
 ## Experiments
 - [AES-HLS-Agent-000](experiments/AES-HLS-Agent-000.md) — Project inception: concept, pivots, approved spec
 - [AES-HLS-Agent-001](experiments/AES-HLS-Agent-001.md) — Full 13-phase build: 148 tests, eval 1.0, all phases done
+- [AES-HLS-Agent-002](experiments/AES-HLS-Agent-002.md) — Failure analysis: 17-cycle floor, KeyExpansion bottleneck (59%), intervention plan
+- [AES-HLS-Agent-003](experiments/AES-HLS-Agent-003.md) — Cycle-002 H1+H2: 44 scalar round keys + SDC flags (KEEP, 71→17→7 cycles, -90.1%)
 
 ## Strategies
 - [Inception Strategy](strategies/AES-HLS-Agent-2026-05-01.md) — Architecture rationale: 4 agents, search tree, CSIM gate
@@ -13,6 +15,9 @@
 - [Build Plan](strategies/AES-HLS-Agent-build-plan-2026-05-01.md) — CEO-approved 13-phase build plan (B1)
 - [Build Complete](strategies/AES-HLS-Agent-build-complete-2026-05-01.md) — All 13 phases implemented, ready for optimization
 - [Final Build Summary](strategies/AES-HLS-Agent-final-build-2026-05-01.md) — has_factory transition, factory eval 0.564, score improvement roadmap
+- [Cycle-002 Complete](strategies/AES-HLS-Agent-cycle002-complete-2026-05-02.md) — FINAL: 71->7 cycles (90.1%, 10.1x), target met, learnings documented
+- [Cycle-002 Approved Plan](strategies/AES-HLS-Agent-cycle002-approved-2026-05-02.md) — CEO APPROVED: 44 scalar uint32_t round keys + SDC flags, target 6-8 cycles
+- [Cycle-002 Interventions](strategies/AES-HLS-Agent-cycle002-interventions-2026-05-01.md) — Pre-computed keys (primary), T-tables (secondary), internal-memory constraint
 
 ## Sources
 - [ACCLAIM](sources/source-ACCLAIM.md) — Iterative refinement outperforms parallel sampling (Amazon Science)
@@ -28,3 +33,7 @@
 - [Build System](sources/build-system-patterns.md) — Makefile + Tcl + Python subprocess integration
 - [Search Tree Design](sources/search-tree-design.md) — UCB1, composite scoring, SearchNode dataclass
 - [Technical Decisions](sources/technical-decisions.md) — 10 foundational architecture decisions
+- [Bambu Memory Model](sources/source-bambu-memory-model.md) — Scalar=wire (0 cycles), array=external memory (2+ cycles)
+- [Pre-Computed Round Keys](sources/source-precomputed-round-keys.md) — Eliminate 10-cycle KeyExpansion via 11 scalar params (expected 6-8 cycles)
+- [T-Table AES](sources/source-ttable-aes.md) — 4 lookup tables merge SubBytes+ShiftRows+MixColumns (secondary, 11-14 cycles)
+- [Bambu Scheduling Flags](sources/source-bambu-scheduling-flags.md) — SDC/pipelining flags: 0-1 cycle impact for AES

@@ -8,3 +8,11 @@
 - [x] archivist after build — 2026-05-01T22:22:16Z
 - [x] archivist after experiment cycle-001 (KEEP) — 2026-05-01T22:22:16Z
 - [x] FINAL archivist — 2026-05-01T22:22:51Z
+- [x] archivist after failure analysis — 2026-05-01T22:39:46Z
+- [x] archivist after cycle-002 research — 2026-05-02T21:20:00Z — 4 source notes (bambu-memory-model, precomputed-round-keys, ttable-aes, bambu-scheduling-flags), dashboard + MEMORY.md updated
+- [x] archivist after research — 2026-05-02T21:20:42Z
+- [x] archivist after strategy — 2026-05-02T21:25:48Z
+- [x] archivist after builder (cycle-002 exp#1) — 2026-05-02T21:35:00Z — Experiment-003 note written (44 scalar round keys, PROCEED), dashboard updated, MEMORY.md updated
+- [x] archivist after build — 2026-05-02T21:34:47Z
+- [x] archivist after research experiment 1 (KEEP) — 2026-05-02T21:42:32Z
+- [x] FINAL archivist — 2026-05-02T21:44:36Z

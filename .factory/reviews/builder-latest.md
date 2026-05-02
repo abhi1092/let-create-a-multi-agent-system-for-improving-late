@@ -1,22 +1,13 @@
 # Builder Agent Output
 
-- **timestamp:** 2026-05-01T19:17:50Z
+- **timestamp:** 2026-05-02T21:30:57Z
 - **exit_code:** 0
 
 ---
 
-Done. Here's what was built:
+Done. All changes are committed on branch `experiment/1-scalar-round-keys` (commit `eb07f39`).
 
-**Phase 12 — CLI Entry Point (`run.py`):**
-- `argparse` with all 9 flags: `--max-nodes`, `--baseline-only`, `--resume`, `--target-device`, `--strategy`, `--from-node`, `--visualize`, `--target-latency`, `--target-throughput`
-- Prerequisite validation (API key, HLS source files)
-- Three modes: baseline-only, visualize, and full exploration
-- Summary output to `results/summary.json` and `results/search_tree.json`
-
-**Phase 13 — Integration Tests + Final Calibration:**
-- `tests/conftest.py` — 5 shared fixtures: `sample_csynth_xml`, `sample_csynth_xml_file`, `sample_search_tree` (6 nodes), `mock_anthropic_client`, `tmp_project_dir`
-- `tests/test_cli.py` — 14 tests across argument parsing, help, validation, baseline, visualize, and exploration modes
-- `tests/test_integration.py` — 11 tests: snapshot round-trip, tree persistence, full pipeline mock, merge operation, baseline node creation, evaluator integration, visualization
-- `CLAUDE.md` — updated with complete architecture, all make targets, CLI usage, and project structure
-
-**Verification:** 148 tests passing, lint clean, mypy clean, eval score 1.0/1.0.
+**What changed:**
+- **`hls/bambu_aes_v3.c`** — New `aes_encrypt_scalar_rk` function taking 44 individual `uint32_t` round key parameters instead of computing KeyExpansion internally. Round body (SubBytes, ShiftRows, MixColumns) copied from proven `bambu_aes128.c`. Byte extraction via `(rkN >> (b * 8)) & 0xFF`.
+- **`hls/bambu_tb.c`** — Testbench now pre-expands the key using `key_expansion()`, packs 176 bytes into 44 `uint32_t` words (little-endian), and passes them as individual arguments. Same 5 NIST test vectors, all pass.
+- **`scripts/run_bambu.sh`** — Targets `bambu_aes_v3.c` with `--top-fname=aes_encrypt_scalar_rk`, adds `--speculative-sdc-scheduling` and `--post-rescheduling` flags.

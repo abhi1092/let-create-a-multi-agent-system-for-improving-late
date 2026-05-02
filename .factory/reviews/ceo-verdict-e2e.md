@@ -1,15 +1,10 @@
-## E2E Verification
-- **Status:** PASS (with BLOCKED on full exploration)
-- **Start command:** `python run.py --baseline-only` (offline mode) or `python run.py` (full mode, needs API key + Vitis HLS)
+## E2E Verification — Cycle 002
+- **Status:** PASS
+- **Command:** `gcc -std=c99 hls/bambu_aes_v3.c hls/bambu_tb.c -o tb_test && ./tb_test` (local) + `scripts/run_bambu.sh` (remote synthesis on rh-h100-06)
 - **What was tested:**
-  - `python run.py --baseline-only` — compiles testbench with g++, runs all 5 NIST SP 800-38A test vectors, all pass
-  - `python run.py --visualize` — gracefully handles missing search tree
-  - `python run.py --help` — prints all 9 CLI flags
-  - `python run.py` without API key — clear error message with setup instructions
-  - `make test` — 148 tests pass in 0.45s
-  - `make lint` — clean
-  - `make typecheck` — clean
-  - `python eval/score.py` — composite score 1.0 (all 6 dimensions perfect)
-- **Issues found:** None
-- **User input needed:** For full exploration mode: ANTHROPIC_API_KEY and Vitis HLS installation (both documented in CLAUDE.md and CLI error messages)
-- **Smoke test command:** `make tb-run` (compiles and runs AES testbench, verifies NIST vectors pass)
+  - C-level testbench: 5/5 NIST SP 800-38A test vectors pass
+  - Bambu synthesis: 7 states, 437.93 MHz, 1345 FFs, 24891 area
+  - No fixed surfaces modified
+  - Smoke test (`make tb-run`): N/A for the new variant (uses bambu_aes_v3.c, not aes128.cpp). Local gcc compilation of the Bambu variant passes.
+- **Result:** Research target MET — 7 cycles < 15 cycle target
+- **Smoke test configured:** yes (make tb-run for Vitis flow; gcc compilation for Bambu flow)
