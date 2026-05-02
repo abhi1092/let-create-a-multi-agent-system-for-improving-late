@@ -1,7 +1,86 @@
 #include <stdint.h>
 #include <stdio.h>
 
-extern void aes_encrypt(uint8_t plaintext[16], uint8_t key[16], uint8_t ciphertext[16]);
+extern void aes_encrypt_scalar_rk(
+    uint8_t plaintext[16],
+    uint32_t rk0,  uint32_t rk1,  uint32_t rk2,  uint32_t rk3,
+    uint32_t rk4,  uint32_t rk5,  uint32_t rk6,  uint32_t rk7,
+    uint32_t rk8,  uint32_t rk9,  uint32_t rk10, uint32_t rk11,
+    uint32_t rk12, uint32_t rk13, uint32_t rk14, uint32_t rk15,
+    uint32_t rk16, uint32_t rk17, uint32_t rk18, uint32_t rk19,
+    uint32_t rk20, uint32_t rk21, uint32_t rk22, uint32_t rk23,
+    uint32_t rk24, uint32_t rk25, uint32_t rk26, uint32_t rk27,
+    uint32_t rk28, uint32_t rk29, uint32_t rk30, uint32_t rk31,
+    uint32_t rk32, uint32_t rk33, uint32_t rk34, uint32_t rk35,
+    uint32_t rk36, uint32_t rk37, uint32_t rk38, uint32_t rk39,
+    uint32_t rk40, uint32_t rk41, uint32_t rk42, uint32_t rk43,
+    uint8_t ciphertext[16]);
+
+static const uint8_t sbox[256] = {
+    0x63, 0x7c, 0x77, 0x7b, 0xf2, 0x6b, 0x6f, 0xc5,
+    0x30, 0x01, 0x67, 0x2b, 0xfe, 0xd7, 0xab, 0x76,
+    0xca, 0x82, 0xc9, 0x7d, 0xfa, 0x59, 0x47, 0xf0,
+    0xad, 0xd4, 0xa2, 0xaf, 0x9c, 0xa4, 0x72, 0xc0,
+    0xb7, 0xfd, 0x93, 0x26, 0x36, 0x3f, 0xf7, 0xcc,
+    0x34, 0xa5, 0xe5, 0xf1, 0x71, 0xd8, 0x31, 0x15,
+    0x04, 0xc7, 0x23, 0xc3, 0x18, 0x96, 0x05, 0x9a,
+    0x07, 0x12, 0x80, 0xe2, 0xeb, 0x27, 0xb2, 0x75,
+    0x09, 0x83, 0x2c, 0x1a, 0x1b, 0x6e, 0x5a, 0xa0,
+    0x52, 0x3b, 0xd6, 0xb3, 0x29, 0xe3, 0x2f, 0x84,
+    0x53, 0xd1, 0x00, 0xed, 0x20, 0xfc, 0xb1, 0x5b,
+    0x6a, 0xcb, 0xbe, 0x39, 0x4a, 0x4c, 0x58, 0xcf,
+    0xd0, 0xef, 0xaa, 0xfb, 0x43, 0x4d, 0x33, 0x85,
+    0x45, 0xf9, 0x02, 0x7f, 0x50, 0x3c, 0x9f, 0xa8,
+    0x51, 0xa3, 0x40, 0x8f, 0x92, 0x9d, 0x38, 0xf5,
+    0xbc, 0xb6, 0xda, 0x21, 0x10, 0xff, 0xf3, 0xd2,
+    0xcd, 0x0c, 0x13, 0xec, 0x5f, 0x97, 0x44, 0x17,
+    0xc4, 0xa7, 0x7e, 0x3d, 0x64, 0x5d, 0x19, 0x73,
+    0x60, 0x81, 0x4f, 0xdc, 0x22, 0x2a, 0x90, 0x88,
+    0x46, 0xee, 0xb8, 0x14, 0xde, 0x5e, 0x0b, 0xdb,
+    0xe0, 0x32, 0x3a, 0x0a, 0x49, 0x06, 0x24, 0x5c,
+    0xc2, 0xd3, 0xac, 0x62, 0x91, 0x95, 0xe4, 0x79,
+    0xe7, 0xc8, 0x37, 0x6d, 0x8d, 0xd5, 0x4e, 0xa9,
+    0x6c, 0x56, 0xf4, 0xea, 0x65, 0x7a, 0xae, 0x08,
+    0xba, 0x78, 0x25, 0x2e, 0x1c, 0xa6, 0xb4, 0xc6,
+    0xe8, 0xdd, 0x74, 0x1f, 0x4b, 0xbd, 0x8b, 0x8a,
+    0x70, 0x3e, 0xb5, 0x66, 0x48, 0x03, 0xf6, 0x0e,
+    0x61, 0x35, 0x57, 0xb9, 0x86, 0xc1, 0x1d, 0x9e,
+    0xe1, 0xf8, 0x98, 0x11, 0x69, 0xd9, 0x8e, 0x94,
+    0x9b, 0x1e, 0x87, 0xe9, 0xce, 0x55, 0x28, 0xdf,
+    0x8c, 0xa1, 0x89, 0x0d, 0xbf, 0xe6, 0x42, 0x68,
+    0x41, 0x99, 0x2d, 0x0f, 0xb0, 0x54, 0xbb, 0x16
+};
+
+static const uint8_t rcon[11] = {
+    0x00,
+    0x01, 0x02, 0x04, 0x08, 0x10,
+    0x20, 0x40, 0x80, 0x1b, 0x36
+};
+
+static void key_expansion(const uint8_t key[16], uint8_t rk[176]) {
+    int i;
+    for (i = 0; i < 16; i++)
+        rk[i] = key[i];
+    for (i = 4; i < 44; i++) {
+        uint8_t temp[4];
+        temp[0] = rk[(i - 1) * 4 + 0];
+        temp[1] = rk[(i - 1) * 4 + 1];
+        temp[2] = rk[(i - 1) * 4 + 2];
+        temp[3] = rk[(i - 1) * 4 + 3];
+        if (i % 4 == 0) {
+            uint8_t t = temp[0];
+            temp[0] = sbox[temp[1]];
+            temp[1] = sbox[temp[2]];
+            temp[2] = sbox[temp[3]];
+            temp[3] = sbox[t];
+            temp[0] ^= rcon[i / 4];
+        }
+        rk[i * 4 + 0] = rk[(i - 4) * 4 + 0] ^ temp[0];
+        rk[i * 4 + 1] = rk[(i - 4) * 4 + 1] ^ temp[1];
+        rk[i * 4 + 2] = rk[(i - 4) * 4 + 2] ^ temp[2];
+        rk[i * 4 + 3] = rk[(i - 4) * 4 + 3] ^ temp[3];
+    }
+}
 
 static const uint8_t test_key[16] = {
     0x2b, 0x7e, 0x15, 0x16, 0x28, 0xae, 0xd2, 0xa6,
@@ -26,16 +105,51 @@ static const uint8_t test_ct[5][16] = {
 
 int main() {
     int pass = 0, fail = 0;
-    printf("AES-128 Bambu Testbench\\n");
-    for (int i = 0; i < 5; i++) {
-        uint8_t pt[16], key[16], ct[16];
-        for (int j = 0; j < 16; j++) { pt[j] = test_pt[i][j]; key[j] = test_key[j]; }
-        aes_encrypt(pt, key, ct);
+    uint8_t rk_bytes[176];
+    uint32_t rk_words[44];
+    int i, j;
+
+    key_expansion(test_key, rk_bytes);
+
+    for (i = 0; i < 44; i++)
+        rk_words[i] = (uint32_t)rk_bytes[i * 4]
+                     | ((uint32_t)rk_bytes[i * 4 + 1] << 8)
+                     | ((uint32_t)rk_bytes[i * 4 + 2] << 16)
+                     | ((uint32_t)rk_bytes[i * 4 + 3] << 24);
+
+    printf("AES-128 Bambu Testbench (scalar round keys)\n");
+    for (i = 0; i < 5; i++) {
+        uint8_t pt[16], ct[16];
+        for (j = 0; j < 16; j++)
+            pt[j] = test_pt[i][j];
+
+        aes_encrypt_scalar_rk(pt,
+            rk_words[0],  rk_words[1],  rk_words[2],  rk_words[3],
+            rk_words[4],  rk_words[5],  rk_words[6],  rk_words[7],
+            rk_words[8],  rk_words[9],  rk_words[10], rk_words[11],
+            rk_words[12], rk_words[13], rk_words[14], rk_words[15],
+            rk_words[16], rk_words[17], rk_words[18], rk_words[19],
+            rk_words[20], rk_words[21], rk_words[22], rk_words[23],
+            rk_words[24], rk_words[25], rk_words[26], rk_words[27],
+            rk_words[28], rk_words[29], rk_words[30], rk_words[31],
+            rk_words[32], rk_words[33], rk_words[34], rk_words[35],
+            rk_words[36], rk_words[37], rk_words[38], rk_words[39],
+            rk_words[40], rk_words[41], rk_words[42], rk_words[43],
+            ct);
+
         int ok = 1;
-        for (int j = 0; j < 16; j++) if (ct[j] != test_ct[i][j]) ok = 0;
-        if (ok) { printf("Test %d: PASS\\n", i+1); pass++; }
-        else { printf("Test %d: FAIL\\n", i+1); fail++; }
+        for (j = 0; j < 16; j++)
+            if (ct[j] != test_ct[i][j]) ok = 0;
+        if (ok) { printf("Test %d: PASS\n", i + 1); pass++; }
+        else {
+            printf("Test %d: FAIL\n  expected:", i + 1);
+            for (j = 0; j < 16; j++) printf(" %02x", test_ct[i][j]);
+            printf("\n  got:     ");
+            for (j = 0; j < 16; j++) printf(" %02x", ct[j]);
+            printf("\n");
+            fail++;
+        }
     }
-    printf("Results: %d/5 passed\\n", pass);
+    printf("Results: %d/5 passed\n", pass);
     return fail ? 1 : 0;
 }

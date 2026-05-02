@@ -45,41 +45,41 @@ static uint8_t xtime(uint8_t x) {
     return (uint8_t)((x << 1) ^ (((x >> 7) & 1) * 0x1b));
 }
 
-void aes_key_expand(uint8_t key[16], uint8_t rk[176]) {
-    int i;
-    for (i = 0; i < 16; i++)
-        rk[i] = key[i];
-    for (i = 4; i < 44; i++) {
-        uint8_t temp[4];
-        temp[0] = rk[(i - 1) * 4 + 0];
-        temp[1] = rk[(i - 1) * 4 + 1];
-        temp[2] = rk[(i - 1) * 4 + 2];
-        temp[3] = rk[(i - 1) * 4 + 3];
-        if (i % 4 == 0) {
-            uint8_t t = temp[0];
-            temp[0] = sbox[temp[1]];
-            temp[1] = sbox[temp[2]];
-            temp[2] = sbox[temp[3]];
-            temp[3] = sbox[t];
-            temp[0] ^= rcon[i / 4];
-        }
-        rk[i * 4 + 0] = rk[(i - 4) * 4 + 0] ^ temp[0];
-        rk[i * 4 + 1] = rk[(i - 4) * 4 + 1] ^ temp[1];
-        rk[i * 4 + 2] = rk[(i - 4) * 4 + 2] ^ temp[2];
-        rk[i * 4 + 3] = rk[(i - 4) * 4 + 3] ^ temp[3];
-    }
-}
+#define RK_BYTE(w, b) ((uint8_t)(((w) >> ((b) * 8)) & 0xFF))
 
-void aes_encrypt(uint8_t plaintext[16], uint8_t key[16], uint8_t ciphertext[16]) {
+void aes_encrypt_scalar_rk(
+    uint8_t plaintext[16],
+    uint32_t rk0,  uint32_t rk1,  uint32_t rk2,  uint32_t rk3,
+    uint32_t rk4,  uint32_t rk5,  uint32_t rk6,  uint32_t rk7,
+    uint32_t rk8,  uint32_t rk9,  uint32_t rk10, uint32_t rk11,
+    uint32_t rk12, uint32_t rk13, uint32_t rk14, uint32_t rk15,
+    uint32_t rk16, uint32_t rk17, uint32_t rk18, uint32_t rk19,
+    uint32_t rk20, uint32_t rk21, uint32_t rk22, uint32_t rk23,
+    uint32_t rk24, uint32_t rk25, uint32_t rk26, uint32_t rk27,
+    uint32_t rk28, uint32_t rk29, uint32_t rk30, uint32_t rk31,
+    uint32_t rk32, uint32_t rk33, uint32_t rk34, uint32_t rk35,
+    uint32_t rk36, uint32_t rk37, uint32_t rk38, uint32_t rk39,
+    uint32_t rk40, uint32_t rk41, uint32_t rk42, uint32_t rk43,
+    uint8_t ciphertext[16])
+{
     uint8_t s[16];
-    uint8_t rk[176];
     uint8_t tmp;
     int i, round;
 
-    aes_key_expand(key, rk);
+    const uint32_t rk_w[44] = {
+        rk0,  rk1,  rk2,  rk3,  rk4,  rk5,  rk6,  rk7,
+        rk8,  rk9,  rk10, rk11, rk12, rk13, rk14, rk15,
+        rk16, rk17, rk18, rk19, rk20, rk21, rk22, rk23,
+        rk24, rk25, rk26, rk27, rk28, rk29, rk30, rk31,
+        rk32, rk33, rk34, rk35, rk36, rk37, rk38, rk39,
+        rk40, rk41, rk42, rk43
+    };
 
     for (i = 0; i < 16; i++)
-        s[i] = plaintext[i] ^ rk[i];
+        s[i] = plaintext[i];
+
+    for (i = 0; i < 16; i++)
+        s[i] ^= RK_BYTE(rk_w[i / 4], i % 4);
 
     for (round = 1; round <= 9; round++) {
         for (i = 0; i < 16; i++)
@@ -101,7 +101,7 @@ void aes_encrypt(uint8_t plaintext[16], uint8_t key[16], uint8_t ciphertext[16])
         }
 
         for (i = 0; i < 16; i++)
-            s[i] ^= rk[round * 16 + i];
+            s[i] ^= RK_BYTE(rk_w[round * 4 + i / 4], i % 4);
     }
 
     for (i = 0; i < 16; i++)
@@ -113,5 +113,5 @@ void aes_encrypt(uint8_t plaintext[16], uint8_t key[16], uint8_t ciphertext[16])
     tmp = s[15]; s[15] = s[11]; s[11] = s[7]; s[7] = s[3]; s[3] = tmp;
 
     for (i = 0; i < 16; i++)
-        ciphertext[i] = s[i] ^ rk[160 + i];
+        ciphertext[i] = s[i] ^ RK_BYTE(rk_w[40 + i / 4], i % 4);
 }

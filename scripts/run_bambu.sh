@@ -9,14 +9,14 @@ WORK_DIR="/tmp/bambu_aes_work"
 mkdir -p "$WORK_DIR" "$RESULTS_DIR"
 cd "$WORK_DIR"
 
-cp "$SRC_DIR/bambu_aes128.c" .
+cp "$SRC_DIR/bambu_aes_v3.c" .
 cp "$SRC_DIR/bambu_tb.c" .
 
 DEVICE="${BAMBU_DEVICE:-xcu280-2Lfsvh2892-VVD}"
 CLOCK="${BAMBU_CLOCK:-3.33}"
 CHANNELS="${BAMBU_CHANNELS:-64}"
 
-echo "=== Running Bambu HLS on AES-128 ==="
+echo "=== Running Bambu HLS on AES-128 (scalar round keys) ==="
 echo "Device: $DEVICE"
 echo "Clock: ${CLOCK}ns"
 echo "Memory channels: $CHANNELS"
@@ -26,12 +26,14 @@ echo ""
 mkdir -p /tmp/bambu_include/gnu
 touch /tmp/bambu_include/gnu/stubs-32.h
 
-$BAMBU bambu_aes128.c \
-    --top-fname=aes_encrypt \
+$BAMBU bambu_aes_v3.c \
+    --top-fname=aes_encrypt_scalar_rk \
     --device-name="$DEVICE" \
     --clock-period="$CLOCK" \
     --experimental-setup=VVD \
     --channels-number="$CHANNELS" \
+    --speculative-sdc-scheduling \
+    --post-rescheduling \
     --extra-gcc-options="-I/tmp/bambu_include" \
     -v2 \
     2>&1 | tee bambu_output.log
