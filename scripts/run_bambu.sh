@@ -9,7 +9,7 @@ WORK_DIR="/tmp/bambu_aes_work"
 mkdir -p "$WORK_DIR" "$RESULTS_DIR"
 cd "$WORK_DIR"
 
-cp "$SRC_DIR/bambu_aes_v3.c" .
+cp "$SRC_DIR/bambu_aes_v4.c" .
 cp "$SRC_DIR/bambu_tb.c" .
 
 DEVICE="${BAMBU_DEVICE:-xcu280-2Lfsvh2892-VVD}"
@@ -26,7 +26,7 @@ echo ""
 mkdir -p /tmp/bambu_include/gnu
 touch /tmp/bambu_include/gnu/stubs-32.h
 
-$BAMBU bambu_aes_v3.c \
+$BAMBU bambu_aes_v4.c \
     --top-fname=aes_encrypt_scalar_rk \
     --device-name="$DEVICE" \
     --clock-period="$CLOCK" \
