@@ -1,50 +1,40 @@
-# Research Mode — Cycle 1 Session Summary
+# Research Mode — Cycle 003 Session Summary (2026-05-02)
 
-## What was accomplished
+## What was built
+- **Experiment #2 (KEEP — pending synthesis):** Full source-level loop unrolling in `bambu_aes_v4.c`
+  - All 10 AES-128 rounds explicitly unrolled (9 normal + 1 final, no MixColumns)
+  - Eliminated `rk_w[44]` local array — scalar params referenced directly via `RK_BYTE(rkN, byte)`
+  - No loops remain in the encryption function
+  - 332 lines (vs 117 in v3)
+  - Updated `run_bambu.sh` to use v4
+  - Branch: `feature/source-level-loop-unrolling`, commit: `e54a14e`
 
-### Research Target: AES-128 Latency Optimization
-- **Objective:** Minimize AES-128 encryption latency (clock cycles) on FPGA
-- **Metric:** latency_cycles
-- **Baseline:** 71 cycles (unoptimized, PandA-Bambu 2024.10)
-- **Result:** 17 cycles (VVD preset + 64 memory channels)
-- **Target:** 15 cycles
-- **Improvement:** 76.1% latency reduction (54 cycles saved)
-- **Gap to target:** 2 cycles
+## Correctness verification
+- 5/5 NIST SP 800-38A test vectors PASS (gcc Bambu testbench)
+- 5/5 NIST test vectors PASS (g++ Vitis testbench)
+- 148/148 pytest tests PASS
+- Hygiene eval: 1.0 (all dimensions clean)
+- No fixed surfaces modified
 
-### Tool Setup
-- Vitis HLS not available — set up PandA-Bambu 2024.10 (open-source HLS) via AppImage on rh-h100-06
-- Device: xcu280-2Lfsvh2892-VVD (UltraScale+), Clock: 3.33ns (300 MHz)
-- Created Bambu-compatible AES source (pure C, no Xilinx-specific types)
+## What's pending
+- **Bambu HLS synthesis** — Required to measure actual latency_cycles. Not available locally.
+  - Expected: 7 → 3-5 cycles (theoretical minimum 3 cycles from ⌈160 sbox reads / 64 channels⌉)
+  - Run command: `bash scripts/run_bambu.sh` on a machine with PandA-Bambu 2024.10
+- **H2 hypothesis** (conditional): `-funroll-loops` GCC flag comparison on v3 code
 
-### Key Technical Findings
-1. **Compiler flags have zero effect in Bambu** — BAMBU-PERFORMANCE-MP preset, -funroll-all-loops, --inline-fname all produced identical 71-cycle results
-2. **Manual code unrolling makes things WORSE** — macro-unrolled version: 133 cycles (vs 71 baseline) due to all 160 S-box lookups contending for a single BRAM port
-3. **Multi-channel memory access is the dominant lever** — channels directly trade area for latency:
-   - 2ch: 57 cycles, 4ch: 36, 8ch: 27, 16ch: 23, 32ch: 19, 64ch: **17** cycles
-   - Plateau at 64 channels (128ch gives same 17 cycles)
-4. **Simple looped code outperforms unrolled code** — Bambu reuses hardware efficiently with loops; unrolling creates resource pressure
-5. **Separate key expansion is counterproductive** — pre-expanded key function increases latency (53 cycles) because external memory reads are expensive
-6. **17-cycle floor** is data-dependency-limited — KeyExpansion has 40 iterations with loop-carried dependencies
+## Research target trajectory
+| Cycle | Latency | Improvement | Optimization |
+|-------|---------|-------------|-------------|
+| Baseline | 71 | — | Default Bambu |
+| Cycle-001 | 17 | -76.1% | VVD + 64 channels |
+| Cycle-002 | 7 | -58.8% | Scalar round keys + SDC scheduling |
+| Cycle-003 | pending | expected -43% to -57% | Full loop unrolling (this cycle) |
 
-### Files Changed (within mutable surfaces only)
-- `hls/bambu_aes128.c` — Bambu-compatible AES-128 source (optimal configuration)
-- `hls/bambu_sbox.h` — Pure C S-box header
-- `hls/bambu_tb.c` — Bambu testbench with NIST vectors
-- `scripts/run_bambu.sh` — Bambu synthesis script with optimal flags
-- `hls/bambu_aes_simple.c` — Clean looped version (best performer)
-- `hls/bambu_aes_v3.c` — Separated key expansion variant
-- `hls/bambu_aes_enc_only.c` — Encryption-only variant (for analysis)
+## Notes
+- Target (15 cycles) was already exceeded in cycle-002 (7 cycles)
+- This cycle pushes for theoretical minimum (3 cycles)
+- Agent timeouts: Failure Analyst (2x), Researcher (1x) — analysis conducted by CEO directly
+- No remote configured — no PRs created
 
-### Fixed Surfaces: Untouched
-- `hls/tb_aes128.cpp` — original testbench (5/5 PASS verified)
-- `hls/tb_test_vectors.h` — NIST vectors
-- `results/baseline.json` — baseline reference
-- `scripts/parse_report.py` — report parser
-
-## What remains
-- 2 cycles to target (17 → 15): requires either T-table approach or Vitis HLS-specific pragmas
-- Bambu simulation verification: testbench format needs adaptation for Bambu's cosim
-- Vitis HLS synthesis: when available, the Bambu findings inform pragma choices (array partitioning > loop unrolling)
-
-## Verdict: KEEP
-Monotonic improvement achieved. No hygiene regression. Correctness verified.
+## Verdict: KEEP (pending Bambu synthesis verification)
+All correctness and hygiene gates pass. Latency measurement requires Bambu synthesis on a machine with the tool installed.

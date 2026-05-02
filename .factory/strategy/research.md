@@ -1,258 +1,151 @@
-# Research — Breaking the 17-Cycle KeyExpansion Bottleneck
+# Research — Breaking the 7-Cycle Round Loop Floor (Cycle 003)
 
 ## Context
-- Current latency: **17 cycles** (down from 71, via VVD preset + 64 memory channels)
-- Target: **15 cycles** (gap: 2 cycles, 11.8%)
-- Bottleneck decomposition: KeyExpansion 10 cycles (59%), Round loop 5-6 cycles (29-35%), Setup/output 1-2 cycles (6-12%)
-- Tool: PandA-Bambu 2024.10, xcu280-2Lfsvh2892-VVD, 300 MHz
+- Current latency: **7 cycles** (down from 71 baseline → 17 → 7)
+- Target: **15 cycles** — already exceeded by 2.14x
+- Current code: `bambu_aes_v3.c` with 44 scalar `uint32_t` round key parameters
+- Config: VVD, 64 channels, speculative-sdc-scheduling, post-rescheduling
+- Device: xcu280-2Lfsvh2892-VVD, 3.33ns clock (437.93 MHz achieved)
+- States: 7, Control steps: 9, FFs: 1345, BRAMs: 8, Area: 24891
+
+## Key Context: 7 Cycles is Already Exceptional
+
+Standard fully-pipelined AES-128 implementations achieve **10 cycles** (one per round). Our 7-cycle result means Bambu's speculative SDC scheduler is chaining operations across round boundaries — processing ~1.43 rounds per cycle on average. This is already sub-round-level performance.
+
+Literature reference: "10 Clock-Periods Pipelined Implementation of AES-128" (MDPI 2020) — 10-cycle latency is considered the baseline for fully unrolled, outer-round-pipelined AES-128 designs.
 
 ---
 
-## 1. Pre-Computed Round Keys (PRIMARY — Expected: 7-10 cycles)
+## 1. Full Loop Unrolling (PRIMARY — Expected: 3-5 cycles)
 
-### The Problem
-KeyExpansion has a 40-iteration loop with a true loop-carried dependency: `rk[i*4] = rk[(i-4)*4] ^ temp`. Each iteration depends on the previous iteration's output. This creates a 10-cycle serial chain that cannot be pipelined or unrolled.
+### Rationale
+The round loop in `bambu_aes_v3.c` (lines 84-105) iterates 9 times for normal rounds + 1 final round. Even with speculative SDC scheduling, the loop structure constrains Bambu's scheduler:
+- Loop counter increment/compare adds control flow
+- Back-edge creates a scheduling barrier
+- Bambu cannot schedule S-box reads for round N+2 while round N is still in the loop body
 
-### The Solution
-Move KeyExpansion outside the synthesis boundary. The top function accepts pre-expanded round keys instead of computing them.
+### How to Implement
+**Option A — Source-level unrolling**: Replace the `for (round = 1; round <= 9; round++)` loop with 9 explicit round blocks. Each block performs SubBytes→ShiftRows→MixColumns→AddRoundKey with compile-time-constant round key indices.
 
-### Critical Implementation Detail: Bambu Memory Model
+**Option B — Bambu pragma**: Add `#pragma HLS unroll` before the round loop (supported in recent Bambu versions).
 
-**Why the prior attempt failed (53 cycles):** A separate function computed keys and passed them via an array. Bambu treats **pointer/array parameters to the top-level function** as external memory interfaces with 2+ cycle access latency (bus protocol overhead). The key array was mapped to external memory, adding latency worse than the original KeyExpansion.
+**Option C — GCC flag**: Pass `-funroll-loops` via `--extra-gcc-options="-funroll-loops"` in the Bambu invocation.
 
-**How Bambu maps parameters:**
-- **Scalar parameters** (`ap_uint<128>`, `int`, etc.) → direct hardware ports, 0-cycle access
-- **Array/pointer parameters** (`uint8_t rk[176]`) → external memory interface, 2+ cycle latency per access
-- **Local arrays** (declared inside function body) → internal BRAM, 1-cycle access
+### Why This Might Work Now (vs. 133-Cycle Regression)
+The prior unrolling attempt (cycle-001) REGRESSED to 133 cycles because:
+1. KeyExpansion was inline → unrolling exposed 200+ S-box lookups (160 data + 40 key)
+2. Massive resource pressure from simultaneous BRAM port demand
+3. Bambu's scheduler couldn't handle the flat, wide dataflow graph
 
-Source: Bambu's memory architecture "builds a hierarchical data-path directly connected to a dual-port BRAM whenever a **local** aggregated data type is used... otherwise, the memories are interconnected to support dynamic resolution of addresses" ([Bambu documentation](https://panda.deib.polimi.it/?page_id=31)).
+Now with scalar round keys:
+- KeyExpansion is eliminated → only 160 S-box lookups (10 rounds × 16)
+- Round keys arrive on wires (0 BRAM ports needed for keys)
+- With 64 memory channels, ⌈160/64⌉ = 3 memory cycles to serve all S-box reads
+- All XOR/permutation/MixColumns operations are combinational
 
-### Recommended Approach: Scalar Round Key Parameters
+### Expected Result
+Theoretical minimum: **3 cycles** (memory bandwidth limited by 160 reads / 64 ports)
+Realistic target: **3-5 cycles** (scheduler overhead, combinational path delay)
 
-Pass each of the 11 round keys as a separate `ap_uint<128>` scalar parameter:
-
-```c
-void aes_encrypt_128(
-    ap_uint<128> plaintext,
-    ap_uint<128> rk0, ap_uint<128> rk1, ap_uint<128> rk2,
-    ap_uint<128> rk3, ap_uint<128> rk4, ap_uint<128> rk5,
-    ap_uint<128> rk6, ap_uint<128> rk7, ap_uint<128> rk8,
-    ap_uint<128> rk9, ap_uint<128> rk10,
-    ap_uint<128> &ciphertext
-) {
-#pragma HLS INTERFACE mode=ap_ctrl_hs port=return
-#pragma HLS INTERFACE mode=ap_none port=plaintext
-#pragma HLS INTERFACE mode=ap_none port=rk0
-// ... ap_none for all rk ports
-#pragma HLS INTERFACE mode=ap_vld port=ciphertext
-    // Direct use: state ^= rk0, then rounds with rk1..rk10
-}
-```
-
-**Why this works:**
-- Each `ap_uint<128>` is a scalar → mapped to a 128-bit hardware port with `ap_none` interface
-- Zero memory access latency — values arrive as wires, not memory reads
-- Eliminates all 10 KeyExpansion cycles
-- The testbench pre-computes round keys and provides them as direct inputs
-
-**Trade-offs:**
-- 11 extra 128-bit input ports (1,408 bits of I/O). Acceptable for a standalone accelerator.
-- Testbench must compute KeyExpansion. This is a one-time cost per key, amortized over many blocks.
-- Slight increase in routing resources for 11 wide ports.
-
-### Alternative: Array Parameter with ALL_BRAM Policy
-
-If scalar parameters are too verbose, try passing `uint8_t roundkeys[176]` with:
-```
---memory-allocation-policy=ALL_BRAM --channels-type=MEM_ACC_NN --channels-number=64
-```
-
-This forces Bambu to allocate the array in on-chip BRAM. However, **this is risky** — Bambu may still treat top-level pointer parameters as external interfaces regardless of the memory policy. The scalar approach is safer.
-
-### Expected Cycle Count
-
-Without KeyExpansion (10 cycles eliminated):
-- Round loop: 5-6 cycles (possibly lower with direct rk access)
-- Setup/output: 1-2 cycles
-- **Expected total: 6-8 cycles** (better than the 7-10 estimate, since scalar access removes memory read latency from AddRoundKey too)
+### Risk Assessment
+- **Medium risk**: Bambu may struggle with the large flat DAG (160 S-box reads + combinational logic). The scheduler might time out or produce a suboptimal schedule.
+- **Mitigation**: Try source-level unrolling first (gives most control), fall back to pragma/flag if issues arise.
+- **Area impact**: Moderate increase expected (replicated combinational logic for 10 rounds). With hardware reuse eliminated, area may increase 2-5x.
 
 ---
 
-## 2. T-Table AES (SECONDARY — Expected: 11-14 cycles)
+## 2. T-Table Implementation (SECONDARY — Expected: 5-7 cycles)
 
 ### Concept
-Merge SubBytes + ShiftRows + MixColumns into four 256-entry, 32-bit lookup tables (T0-T3). Each round becomes 16 table lookups + 12 XOR operations instead of separate SubBytes (16 S-box lookups), ShiftRows (byte permutation), and MixColumns (Galois field arithmetic).
+T-tables merge SubBytes + ShiftRows + MixColumns into four 256-entry 32-bit lookup tables. Each round becomes 16 table lookups + 12 XOR operations instead of 16 S-box lookups + byte permutations + Galois field arithmetic.
 
-The T-table for column j of round output is:
-```
-e_j = T0[a0,j] ^ T1[a1,j] ^ T2[a2,j] ^ T3[a3,j] ^ roundkey_j
-```
-where `a_i,j` are state bytes after ShiftRows indexing.
+### Why T-Tables Help at 7 Cycles
+The current per-round operations include:
+- SubBytes: 16 S-box reads (dominates cycle time)
+- ShiftRows: register permutation (0 cycles but adds routing)
+- MixColumns: `xtime()` + XOR chain (combinational but extends critical path)
+- AddRoundKey: XOR (combinational)
 
-The final round (no MixColumns) uses a separate table or just the S-box directly.
+T-tables collapse SubBytes+ShiftRows+MixColumns into a single lookup per byte position. This shortens the combinational critical path within each cycle, potentially allowing Bambu to chain MORE rounds per cycle.
 
-Source: [AES Wikipedia — T-table optimization](https://en.wikipedia.org/wiki/Advanced_Encryption_Standard), [ResearchGate — T-box AES on Xilinx FPGA](https://www.researchgate.net/publication/284476482_Implementation_of_T-boxT-1-Box_Based_AES_Design_on_Latest_Xilinx_FPGA)
+### Memory Requirements
+- T0-T3: 4 × 256 × 4 bytes = 4 KB → 4-8 BRAMs (depending on duplication)
+- Final round: uses original S-box (no MixColumns) → 1 BRAM
+- With 64 channels, each T-table can have up to 16 ports → all 16 lookups per round parallel
 
-### FPGA Resource Cost
-
-| Resource | Size | FPGA Mapping |
-|----------|------|-------------|
-| T0-T3 (4 tables) | 4 × 256 × 32-bit = 4 KB | 4 BRAMs (or 8 with duplication for dual-port) |
-| Final round table | 256 × 8-bit = 256 B | 1 distributed RAM or shared BRAM |
-| XOR logic | 12 × 32-bit XORs per round | Minimal LUTs |
-
-With Bambu's `ALL_BRAM` policy, the T-tables would be local arrays mapped to internal BRAMs.
-
-### Latency Analysis for FPGA
-
-**Dual-port BRAM constraint:** Each BRAM allows 2 reads per cycle.
-
-| Configuration | BRAMs | Reads/cycle | Cycles/round | Total (10 rounds) |
-|---|---|---|---|---|
-| 4 tables, no duplication | 4 | 8 | 2 | 20 + overhead |
-| 4 tables, duplicated ×2 | 8 | 16 | 1 | 10 + overhead |
-| 4 tables, duplicated ×4 | 16 | 32 | 1 (with margin) | 10 + overhead |
-
-With 8 BRAMs (each table duplicated once): 16 lookups in 1 cycle per round → **10 rounds = 10 cycles + setup/output = ~12-14 cycles**.
-
-With pre-computed keys AND T-tables: potentially **10-12 cycles**.
-
-### Implementation Sketch
-
-```c
-// T-tables as local const arrays (→ internal BRAM in Bambu)
-static const uint32_t Te0[256] = { /* ... */ };
-static const uint32_t Te1[256] = { /* ... */ };
-static const uint32_t Te2[256] = { /* ... */ };
-static const uint32_t Te3[256] = { /* ... */ };
-
-// One round = 4 column computations, each = 4 lookups + 3 XORs
-uint32_t s0 = Te0[a0] ^ Te1[a5] ^ Te2[a10] ^ Te3[a15] ^ rk[0];
-uint32_t s1 = Te0[a4] ^ Te1[a9] ^ Te2[a14] ^ Te3[a3]  ^ rk[1];
-uint32_t s2 = Te0[a8] ^ Te1[a13] ^ Te2[a2] ^ Te3[a7]  ^ rk[2];
-uint32_t s3 = Te0[a12] ^ Te1[a1] ^ Te2[a6] ^ Te3[a11] ^ rk[3];
-```
-
-### Trade-offs vs Pre-Computed Keys
-- T-tables don't eliminate KeyExpansion — they optimize the round operations
-- Can be **combined** with pre-computed keys for maximum benefit
-- Adds 4-8 BRAMs (currently using 1 BRAM)
-- More complex implementation — higher risk of bugs
-- Side-channel vulnerability (cache-timing attacks) — not relevant for FPGA where access is fixed-time
-
-### Recommendation
-T-tables are a **secondary** optimization. Try pre-computed keys first (simpler, higher expected impact). If the gap isn't closed, add T-tables on top. The combination could reach 7-10 cycles.
+### Trade-off
+- Increases BRAM usage from 8 to 12-16
+- More complex implementation
+- May not help if current bottleneck is already memory reads (not combinational delay)
 
 ---
 
-## 3. Bambu Scheduling Flags
-
-### Current Configuration
-VVD preset with 64 memory channels. The VVD preset likely implies:
-- `--experimental-setup=VVD` (custom Bambu setup)
-- `--channels-type=MEM_ACC_NN --channels-number=64`
-- `--memory-allocation-policy=ALL_BRAM`
-
-### `--speculative-sdc-scheduling` (`-s`)
-
-**What it does:** Replaces the default priority list-based scheduler with an ILP-based speculative SDC (System of Difference Constraints) scheduler. Allows code motion and speculation across basic blocks.
-
-**Published result:** "Reduces execution time of control-dominated applications by 37% compared to a commercial tool without increasing area" ([Lattuada & Ferrandi, ICCAD 2015](https://panda.deib.polimi.it/?page_id=916)).
-
-**Relevance to AES:** AES is primarily data-dominated (fixed operations on data), not control-dominated (few branches). The `if (i % 4 == 0)` in KeyExpansion is the only significant control flow. Speculative SDC may help marginally with the round loop control flow, but **unlikely to close a 2-cycle gap** on its own.
-
-**Conservative mode:** `--panda-parameter=enable-conservative-sdc=1` for less aggressive speculation.
-
-**Recommendation:** Worth trying, but expected impact is **0-1 cycles** for AES.
+## 3. Bambu Optimization Flags (TERTIARY — Expected: 6-7 cycles)
 
 ### `--pipelining` (`-p`)
+Enables functional pipelining starting from the top function. Can specify initiation interval: `--pipelining=aes_encrypt_scalar_rk=1`.
 
-**What it does:** Enables functional pipelining from the top function. Can target specific functions with initiation interval: `--pipelining=aes_encrypt_128=1`.
+From Bambu docs: this creates hardware pipeline stages that allow new inputs while previous computations are in-flight. While primarily a throughput optimization, it may cause Bambu to restructure the scheduling for better latency.
 
-**Relevance:** Pipelining improves throughput (II) but doesn't reduce single-block latency. Since our target is latency (17→15 cycles), pipelining won't help directly. However, it might allow the scheduler to rearrange operations for better resource utilization.
+### `-funroll-loops` via GCC frontend
+Pass through `--extra-gcc-options="-funroll-loops"` to let GCC's frontend unroll the round loop before Bambu's internal IR processing. This is lower-effort than source-level unrolling.
 
-**Recommendation:** Test `-p` but don't expect latency improvement. It's a throughput optimization.
-
-### Register Allocation Options
-
-Available: `WEIGHTED_TS` (default), `COLORING`, `WEIGHTED_COLORING`, `CHORDAL_COLORING`, `BIPARTITE_MATCHING`, `TTT_CLIQUE_COVERING`, `UNIQUE_BINDING`.
-
-**Relevance:** Register allocation affects area and potentially critical path (timing), but has minimal impact on cycle count for a design that's bottlenecked by data dependencies, not resource conflicts.
-
-**Recommendation:** Low priority. Try `COLORING` or `WEIGHTED_COLORING` if other approaches fall short.
-
-### Other Potentially Useful Flags
-
-| Flag | Effect | Expected Impact |
-|------|--------|----------------|
-| `--post-rescheduling` | Redistributes resources after initial scheduling | 0-1 cycles |
-| `--memory-ctrl-type=D00` | Zero-delay memory controller | 0-1 cycles (if memory access is on critical path) |
-| `--distram-threshold=1024` | Force more distributed RAM usage | May help if BRAM access is bottleneck |
-| `--shared-input-registers` | Enhanced resource sharing | Marginal |
+### `--memory-ctrl-type=D00`
+Zero-delay memory controller. If any memory access latency is on the critical path, this removes it.
 
 ### Flag Combination to Test
-
 ```bash
-bambu aes128.cpp --top-fname=aes_encrypt_128 \
-  --experimental-setup=VVD \
-  --channels-type=MEM_ACC_NN --channels-number=64 \
-  --speculative-sdc-scheduling \
-  --post-rescheduling \
-  --memory-ctrl-type=D00
+$BAMBU bambu_aes_v3.c \
+    --top-fname=aes_encrypt_scalar_rk \
+    --device-name="$DEVICE" \
+    --clock-period="$CLOCK" \
+    --experimental-setup=VVD \
+    --channels-number=64 \
+    --speculative-sdc-scheduling \
+    --post-rescheduling \
+    --memory-ctrl-type=D00 \
+    --extra-gcc-options="-I/tmp/bambu_include -funroll-loops" \
+    -v2
 ```
-
-**Expected impact of flags alone: 0-1 cycles.** Scheduling flags cannot eliminate a true data dependency floor.
 
 ---
 
-## 4. Combined Strategy Recommendation
+## 4. Word-Oriented State (LOW PRIORITY — Expected: 6-7 cycles)
 
-### Priority Order
+Replace `uint8_t s[16]` with `uint32_t s[4]`. Benefits:
+- Reduces array size from 16 to 4 elements
+- AddRoundKey becomes 4 × 32-bit XOR instead of 16 × 8-bit
+- ShiftRows becomes bit-rotation
+- Natural alignment with T-table outputs (32-bit words)
+
+Low priority because Bambu likely already optimizes byte arrays into registers at 7 cycles.
+
+---
+
+## 5. Combined Strategy Recommendation
 
 | Priority | Approach | Expected Cycles | Risk | Effort |
 |----------|----------|----------------|------|--------|
-| 1 | Pre-computed keys (11 scalar `ap_uint<128>`) | **6-8** | Low | Medium |
-| 2 | Pre-computed keys + SDC scheduling | **6-7** | Low | Low (flag addition) |
-| 3 | Pre-computed keys + T-tables | **5-7** | Medium | High |
-| 4 | T-tables alone (no key change) | **11-14** | Medium | High |
-| 5 | Scheduling flags alone | **16-17** | Low | Low |
+| 1 | Full loop unroll (source-level) | **3-5** | Medium | Medium |
+| 2 | GCC `-funroll-loops` flag | **4-6** | Low | Very Low |
+| 3 | T-tables + unroll | **3-4** | High | High |
+| 4 | `--pipelining` flag | **6-7** | Low | Very Low |
+| 5 | Word-oriented state | **6-7** | Low | Medium |
 
-### Recommended Execution Plan
-
-**Step 1: Pre-computed scalar round keys** (highest ROI)
-1. Modify `aes_encrypt_128` signature to accept 11 `ap_uint<128>` round keys
-2. Remove KeyExpansion from the function body
-3. Move `ap_uint128_to_bytes` for key into the round operations directly (operate on `ap_uint<128>` round keys with XOR, avoid byte conversion)
-4. Update testbench to pre-compute and provide round keys
-5. Synthesize with existing VVD+64ch configuration
-6. If result is > 10 cycles, also try `--speculative-sdc-scheduling`
-
-**Step 2 (if needed): T-tables on top of pre-computed keys**
-1. Generate T0-T3 tables (can derive from existing S-box)
-2. Replace SubBytes+ShiftRows+MixColumns with T-table lookups
-3. Declare tables as `static const` local arrays (→ internal BRAM)
-4. Synthesize and compare
-
-### Key Insight: Operate on ap_uint<128> Directly
-
-The current code converts `ap_uint<128>` → byte array → operates → converts back. With pre-computed keys, consider operating directly on `ap_uint<128>` using bit manipulation:
-- `AddRoundKey`: `state ^= roundkey` (single XOR on 128-bit values)
-- `SubBytes`: Extract bytes via `state.range()`, S-box lookup, pack back
-- `ShiftRows`: Bit-level rotation within `ap_uint<128>`
-
-This eliminates the byte conversion overhead and may save 1-2 cycles in setup/output.
+### Recommended Plan
+1. **Primary**: Source-level full unroll of the round loop in `bambu_aes_v3.c`. Create a new variant `bambu_aes_v4.c` with all 10 rounds explicitly written out. Keep the same scalar round key interface.
+2. **If unroll alone doesn't reach 3-5 cycles**: Add T-tables on top of the unrolled code.
+3. **Low-effort additionals**: Try `-funroll-loops` flag and `--pipelining` flag as separate experiments.
 
 ---
 
 ## References
 
-- [Bambu HLS Options](https://panda.deib.polimi.it/?page_id=916) — full flag reference
-- [Bambu Memory Architecture](https://panda.deib.polimi.it/?page_id=31) — hierarchical BRAM allocation
-- [PandA-Bambu GitHub](https://github.com/ferrandi/PandA-bambu) — source and examples
-- [Lattuada & Ferrandi, ICCAD 2015](https://dl.acm.org/doi/10.1145/2840819.2840848) — Speculative SDC scheduling paper
-- [AES T-table optimization (Wikipedia)](https://en.wikipedia.org/wiki/Advanced_Encryption_Standard)
-- [T-box AES on Xilinx FPGA (ResearchGate)](https://www.researchgate.net/publication/284476482_Implementation_of_T-boxT-1-Box_Based_AES_Design_on_Latest_Xilinx_FPGA)
-- [HLS AES-128/192/256 Optimization (ResearchGate)](https://www.researchgate.net/publication/336835049_High-Level_Synthesis_Optimization_of_AES-128192256_Encryption_Algorithms)
-- [Xilinx Vitis AES Library](https://xilinx.github.io/Vitis_Libraries/security/2020.1/guide_L1/internals/aes.html)
-- [BRAM-based AES-GCM (ePrint 2019/1380)](https://eprint.iacr.org/2019/1380.pdf)
-- [Bambu DeepWiki](https://deepwiki.com/ferrandi/PandA-bambu) — memory and scheduling overview
+- [Bambu HLS Options](https://panda.deib.polimi.it/?page_id=916)
+- [Bambu Memory Architecture](https://panda.deib.polimi.it/?page_id=31)
+- [10-Cycle Pipelined AES-128 (MDPI 2020)](https://www.mdpi.com/2079-9292/9/10/1665)
+- [Fully Pipelined-Loop Unrolled AES (IEEE 2016)](https://ieeexplore.ieee.org/document/7807977)
+- [HLS Loop Unrolling Impact (IEEE 2018)](https://ieeexplore.ieee.org/document/8326978)
+- [Bambu DeepWiki](https://deepwiki.com/ferrandi/PandA-bambu)
+- [AES T-table Optimization](https://en.wikipedia.org/wiki/Advanced_Encryption_Standard)
+- [LuT-Based AES MixColumns (MDPI 2025)](https://www.mdpi.com/2079-9292/14/24/4912)

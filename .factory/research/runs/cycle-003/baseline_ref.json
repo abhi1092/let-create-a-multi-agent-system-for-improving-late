@@ -1,0 +1,27 @@
+{
+  "note": "Baseline reference from cycle-002 results (synthesis not re-run - Bambu not available locally)",
+  "metric": "latency_cycles",
+  "metric_value": 7,
+  "previous_best": 7,
+  "target": 15,
+  "target_met": true,
+  "synthesis_tool": "PandA-Bambu 2024.10",
+  "device": "xcu280-2Lfsvh2892-VVD",
+  "clock_period_ns": 3.33,
+  "max_frequency_mhz": 437.93,
+  "states": 7,
+  "control_steps": 9,
+  "flip_flops": 1345,
+  "registers": 115,
+  "dsps": 0,
+  "brams": 8,
+  "estimated_area": 24891,
+  "current_code": "hls/bambu_aes_v3.c",
+  "current_function": "aes_encrypt_scalar_rk",
+  "current_config": {
+    "experimental_setup": "VVD",
+    "channels_number": 64,
+    "scheduling": "speculative-sdc-scheduling",
+    "post_rescheduling": true
+  }
+}

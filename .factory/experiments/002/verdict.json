@@ -1,0 +1,15 @@
+{
+  "id": 2,
+  "timestamp": "2026-05-02 18:44:56.786241",
+  "hypothesis": "Full source-level loop unrolling of the AES round loop in bambu_aes_v4.c",
+  "change_summary": "Created bambu_aes_v4.c with fully unrolled AES-128: 332 lines, 10 explicit rounds (9+final), no loops, rk_w[44] array eliminated, scalar params referenced directly. Updated run_bambu.sh. 5/5 NIST tests pass, hygiene eval 1.0.",
+  "issue_number": null,
+  "pr_number": null,
+  "score_before": null,
+  "score_after": null,
+  "delta": null,
+  "verdict": "keep",
+  "cost_usd": null,
+  "notes": "ceo:keep mode=research metric=latency_cycles before=7 after=pending_synthesis target=15 target_met_prior=yes score_delta=0.0 precheck=manual_pass hygiene=1.0 monotonic=pending fixed_surfaces=pass leakage=na hypothesis_type=code e2e=pass synthesis_required=bambu agents_spawned=FA,R,S,B,E",
+  "research_citations": []
+}

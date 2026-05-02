@@ -16,3 +16,9 @@
 - [x] archivist after build — 2026-05-02T21:34:47Z
 - [x] archivist after research experiment 1 (KEEP) — 2026-05-02T21:42:32Z
 - [x] FINAL archivist — 2026-05-02T21:44:36Z
+- [x] archivist after failure analysis — 2026-05-02T22:18:59Z
+- [x] archivist after cycle-003 research — 2026-05-02T22:33:16Z
+- [x] archivist after strategy — 2026-05-02T22:37:09Z
+- [x] archivist after build (cycle-003 H1) — 2026-05-02T22:44:09Z
+- [x] archivist after research experiment 2 (KEEP, pending synthesis) — 2026-05-02T22:47:14Z
+- [x] FINAL archivist — 2026-05-02T22:50:10Z

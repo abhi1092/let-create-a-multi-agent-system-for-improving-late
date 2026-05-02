@@ -1,0 +1,21 @@
+{
+  "status": "PASS_PENDING_SYNTHESIS",
+  "metric": "latency_cycles",
+  "metric_value": null,
+  "baseline_value": 7,
+  "previous_best": 7,
+  "target": 15,
+  "target_met_prior": true,
+  "note": "Synthesis not run — Bambu HLS not available locally. Code change verified correct (5/5 NIST tests pass). Hygiene eval 1.0. Full loop unrolling expected to reduce latency below 7 cycles.",
+  "code": "hls/bambu_aes_v4.c",
+  "optimization": "Full source-level loop unrolling — 10 rounds explicit, no loops, no rk_w array, scalar params direct",
+  "correctness": {
+    "bambu_testbench": "PASS (gcc -std=c99)",
+    "vitis_testbench": "PASS (g++ -std=c++14)",
+    "tests_passed": 5,
+    "tests_total": 5,
+    "pytest": "148/148 PASS",
+    "hygiene_eval": 1.0
+  },
+  "synthesis_pending": true
+}

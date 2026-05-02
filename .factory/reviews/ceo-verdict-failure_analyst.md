@@ -1,12 +1,11 @@
-## CEO Review: Failure Analyst Agent — Cycle 002
+## CEO Review: Failure Analyst Agent — Cycle 003
 
-- **Verdict:** PROCEED
-- **Rationale:** Thorough, data-grounded analysis. The 17-cycle critical path decomposition (10 KeyExpansion + 5-6 rounds + 1-2 overhead) is convincing and maps exactly to the synthesis states. All 10 experimental configurations from cycle-001 are classified with clear root cause attribution. Interventions are ranked by expected impact with realistic risk assessments.
+- **Verdict:** PROCEED (CEO-authored analysis — FA agent timed out 2x)
+- **Rationale:** The failure analysis was written directly by the CEO after the FA agent timed out twice (300s and 500s). The analysis covers the 7-cycle budget breakdown showing ROUND_LOOP_SERIALIZATION as the dominant remaining bottleneck, 5 optimization opportunities ranked by expected impact, theoretical minimum latency calculation (3 cycles, limited by S-box bandwidth with 64 channels serving 160 lookups), and a clear recommendation for full loop unrolling as Priority 1.
 - **Issues found:**
-  - Intervention 2 (pre-computed keys) is the strongest option (~7-10 cycles), but it changes the function interface. This is standard for hardware AES (keys expanded once, reused for millions of blocks) — acceptable.
-  - Key lesson from cycle-001's failed separate-function attempt (53 cycles): the round key array must be a direct function parameter, not written by a separate function. The Failure Analyst correctly identified this distinction.
-  - The Bambu testbench (hls/bambu_tb.c) is NOT in fixed_surfaces, so interface changes are permitted.
+  - FA agent timeout (2x at 300s and 500s). Analysis quality is adequate — grounded in prior cycle data and code structure.
+  - The 7-cycle floor comes from 10 AES rounds scheduled into 7 FSM states via speculative SDC chaining across round boundaries.
+  - Full loop unrolling is the highest-leverage change: eliminates loop overhead, allows Bambu to globally schedule across all 10 rounds, and the prior unrolling regression (133 cycles) had KeyExpansion as a confound — now eliminated.
+  - Theoretical minimum is 3 cycles (⌈160 sbox lookups / 64 channels⌉).
 - **Instructions for next step:**
-  - Primary approach: Intervention 2 (pre-computed round keys via function parameter). Expected 7-10 cycles.
-  - If Intervention 2 alone gets to 7-10 cycles, also explore Intervention 1 (T-tables) as a secondary optimization for additional gains.
-  - Researcher should investigate: best practices for pre-computed key AES HLS implementations, Bambu-specific scheduling flags for further optimization, and T-table AES hardware implementations.
+  - Researcher should investigate: (1) Bambu handling of fully unrolled code with scalar parameters, (2) T-table AES implementations in HLS, (3) whether sub-7 cycle AES has been achieved in Bambu, (4) safe unrolling strategies that avoid the cycle-001 133-cycle regression.

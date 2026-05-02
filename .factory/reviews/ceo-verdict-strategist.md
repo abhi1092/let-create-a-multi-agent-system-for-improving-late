@@ -1,22 +1,27 @@
-## CEO Review: Strategist — Cycle 002
+## CEO Review: Strategist — Cycle 003 (R2)
 
 - **Verdict:** PROCEED — PLAN APPROVED
-- **Rationale:** Two hypotheses targeting the dominant KeyExpansion data dependency floor. H1 (pre-computed scalar round keys) is the primary intervention that directly eliminates the 10-cycle bottleneck. H2 (scheduling flags) is a low-risk additive optimization. Both are grounded in the failure analysis and research.
+- **Rationale:** Two well-scoped hypotheses targeting the ROUND_LOOP_SERIALIZATION bottleneck. H1 (source-level unrolling) is the structural fix with highest expected impact (3-5 cycles). H2 (GCC flag) is a low-effort comparison. Both are within mutable surfaces. Anti-patterns from prior cycles are properly addressed.
 
 - **Surface constraint check:** 
-  - H1 modifies: hls/bambu_aes_v3.c (new variant), hls/bambu_tb.c, scripts/run_bambu.sh — all mutable surfaces
+  - H1 modifies: hls/bambu_aes_v4.c (new file), hls/bambu_tb.c, scripts/run_bambu.sh — all mutable surfaces
   - H2 modifies: scripts/run_bambu.sh — mutable surface
   - No fixed surfaces touched
 
-- **Leakage check:** PASS (risk: none)
+- **Leakage check:** PASS (risk: none — this is pure structural code optimization)
 
-- **Issues found:**
-  - H1's 44 uint32_t parameters are verbose but correct for ensuring Bambu maps to wire ports. The Builder should verify this works in practice.
-  - plaintext[16] and ciphertext[16] are still array params — these are already accounted for in the 17-cycle baseline so should not add latency.
-  - H2 depends on H1's code changes. I will implement H1 first and include H2's flags from the start since they are just 3 additional Bambu flags (low risk). This makes them a single combined experiment.
+- **Issues found:** None. Strategy is clean and focused.
 
-- **Priority order:** H1+H2 combined as a single experiment. The code changes (H1) are the primary lever; the flags (H2) are included from the start as free additions.
+- **Priority order:** H1 first (source-level unrolling), H2 second (flag-only, conditional on H1 being kept)
 
-- **Expected outcome:** latency_cycles 17 → 6-8 cycles (well below 15-cycle target)
+- **Key improvement in H1 vs v3:** Eliminates `rk_w[44]` local array entirely, references scalar params directly via `RK_BYTE(rkN, byte)`. This removes the only remaining internal array besides `sbox[256]`.
+
+- **Expected outcome:** latency_cycles 7 → 3-5 cycles (theoretical minimum 3)
+
+- **Instructions for Builder:**
+  - Create bambu_aes_v4.c with 9 explicit round blocks + 1 final round block
+  - Use RK_BYTE(rkN, byte) with actual scalar param names, NOT via intermediate array
+  - Verify correctness via gcc + testbench before any synthesis
+  - Update run_bambu.sh to synthesize from v4.c
 
 PLAN APPROVED

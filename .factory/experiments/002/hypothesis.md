@@ -1,0 +1,1 @@
+Full source-level loop unrolling of the AES round loop: create bambu_aes_v4.c with 9 explicit normal-round blocks + 1 final-round block, eliminating rk_w[44] local array and referencing 44 scalar uint32_t round key parameters directly. Expected: 7 → 3-5 cycles.
